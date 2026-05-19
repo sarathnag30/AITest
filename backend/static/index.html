@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Manager - Pro</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .task-card { transition: all 0.2s ease; }
+        .task-card:hover { transform: translateY(-2px); }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function App() {
+            const [tasks, setTasks] = useState([]);
+            const [newTitle, setNewTitle] = useState('');
+            const [newDesc, setNewDesc] = useState('');
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => {
+                fetchTasks();
+            }, []);
+
+            const fetchTasks = async () => {
+                try {
+                    const response = await fetch('/tasks/');
+                    const data = await response.json();
+                    setTasks(data);
+                } catch (error) {
+                    console.error('Error:', error);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const handleAddTask = async (e) => {
+                e.preventDefault();
+                if (!newTitle.trim()) return;
+
+                try {
+                    await fetch('/tasks/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ title: newTitle, description: newDesc, completed: false })
+                    });
+                    setNewTitle('');
+                    setNewDesc('');
+                    fetchTasks();
+                } catch (error) {
+                    console.error('Error:', error);
+                }
+            };
+
+            const toggleTask = async (task) => {
+                try {
+                    await fetch(`/tasks/${task.id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ...task, completed: !task.completed })
+                    });
+                    fetchTasks();
+                } catch (error) {
+                    console.error('Error:', error);
+                }
+            };
+
+            const handleDelete = async (id) => {
+                try {
+                    await fetch(`/tasks/${id}`, { method: 'DELETE' });
+                    fetchTasks();
+                } catch (error) {
+                    console.error('Error:', error);
+                }
+            };
+
+            return (
+                <div class="py-12 px-4 sm:px-6 lg:px-8">
+                    <div class="max-w-3xl mx-auto">
+                        <div class="flex items-center justify-center mb-10">
+                            <div class="bg-indigo-600 p-3 rounded-2xl shadow-lg mr-4">
+                                <i class="fas fa-clipboard-list text-white text-3xl"></i>
+                            </div>
+                            <h1 class="text-4xl font-black text-slate-900 tracking-tight">Task Manager</h1>
+                        </div>
+
+                        {/* Add Task Card */}
+                        <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/60 p-8 mb-10 border border-slate-100">
+                            <form onSubmit={handleAddTask} class="space-y-5">
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-2">Task Title</label>
+                                    <input
+                                        type="text"
+                                        placeholder="What needs to be done?"
+                                        class="w-full px-5 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none text-slate-900"
+                                        value={newTitle}
+                                        onChange={(e) => setNewTitle(e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-2">Description</label>
+                                    <textarea
+                                        placeholder="Add more details..."
+                                        class="w-full px-5 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none text-slate-900"
+                                        rows="3"
+                                        value={newDesc}
+                                        onChange={(e) => setNewDesc(e.target.value)}
+                                    ></textarea>
+                                </div>
+                                <button
+                                    type="submit"
+                                    class="w-full flex items-center justify-center px-6 py-4 bg-indigo-600 text-white rounded-2xl hover:bg-indigo-700 active:scale-[0.98] transition-all font-bold text-lg shadow-lg shadow-indigo-200"
+                                >
+                                    <i class="fas fa-plus mr-2"></i> Create Task
+                                </button>
+                            </form>
+                        </div>
+
+                        {/* Task List */}
+                        <div class="space-y-4">
+                            {loading ? (
+                                <div class="text-center py-20">
+                                    <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-indigo-600 border-t-transparent"></div>
+                                    <p class="mt-4 text-slate-500 font-medium">Synchronizing tasks...</p>
+                                </div>
+                            ) : tasks.length === 0 ? (
+                                <div class="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
+                                    <i class="fas fa-tasks text-slate-300 text-5xl mb-4"></i>
+                                    <p class="text-slate-500 text-lg">Your list is empty. Start by adding a task!</p>
+                                </div>
+                            ) : (
+                                tasks.map((task) => (
+                                    <div
+                                        key={task.id}
+                                        class={`task-card group flex items-center justify-between p-6 bg-white rounded-3xl shadow-sm border border-slate-100 hover:shadow-md transition-all ${
+                                            task.completed ? 'bg-slate-50/50' : ''
+                                        }`}
+                                    >
+                                        <div class="flex items-center flex-1 mr-4">
+                                            <button
+                                                onClick={() => toggleTask(task)}
+                                                class={`flex-shrink-0 w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${
+                                                    task.completed 
+                                                    ? 'bg-emerald-500 border-emerald-500 text-white' 
+                                                    : 'border-slate-300 text-transparent hover:border-indigo-500 group-hover:text-indigo-200'
+                                                }`}
+                                            >
+                                                <i class="fas fa-check text-xs"></i>
+                                            </button>
+                                            <div class="ml-5">
+                                                <h3 class={`text-lg font-bold tracking-tight ${
+                                                    task.completed ? 'text-slate-400 line-through' : 'text-slate-900'
+                                                }`}>
+                                                    {task.title}
+                                                </h3>
+                                                {task.description && (
+                                                    <p class={`text-sm mt-1 font-medium ${
+                                                        task.completed ? 'text-slate-300' : 'text-slate-500'
+                                                    }`}>
+                                                        {task.description}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <button
+                                            onClick={() => handleDelete(task.id)}
+                                            class="p-3 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all"
+                                        >
+                                            <i class="fas fa-trash-can text-lg"></i>
+                                        </button>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                        
+                        <div class="mt-12 text-center">
+                            <p class="text-slate-400 text-sm font-medium">
+                                <i class="fas fa-bolt mr-1 text-yellow-400"></i> Powered by FastAPI & React
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
